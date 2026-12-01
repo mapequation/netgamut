@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "source": "http://konect.cc/networks/",
- "retrieved": "2026-09-25T19:41:20Z",
+ "retrieved": "2026-12-01T22:18:08Z",
  "datasets": [
   {
    "name": "brunson_south-africa",
@@ -22193,8 +22193,7 @@
   {
    "name": "twin",
    "of": "netzschleuder/sister_cities",
-   "verdict": "unverified",
-   "note": "check failed: DownloadError"
+   "verdict": "unverified"
   },
   {
    "name": "arenas-pgp",
@@ -22367,8 +22366,7 @@
   {
    "name": "movielens-100k_rating",
    "of": "netzschleuder/movielens_ratings",
-   "verdict": "unverified",
-   "note": "check failed: DownloadError"
+   "verdict": "unverified"
   },
   {
    "name": "munmun_digg_reply",
@@ -22678,12 +22676,6 @@
    "name": "gottron-excellent",
    "of": "netzschleuder/wiki_article_words",
    "verdict": "imported"
-  },
-  {
-   "name": "wiki-en-cat",
-   "of": "netzschleuder/wiki_categories",
-   "verdict": "same-edges",
-   "note": "same ids, offset by 1"
   },
   {
    "name": "jester1",
