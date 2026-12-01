@@ -333,6 +333,22 @@ record the articles actually visited; and DB1B itineraries keep their full
 airport sequence including the return legs, since that is the memory the
 model is for.
 
+For a memory network of Wikispeedia's clicks, load `wikispeedia-clicks`
+instead. A back click there is not a step: it ends the trail, and the next
+click starts a new one from the two pages before it, the state the player
+returned to. `A;B;C;<;D` gives `A, B, C` and `A, B, D` rather than
+`A, B, C, B, D`, so no trigram steps back to the page just left, and every
+trigram is one click with the page it came from:
+
+```python
+clicks = paths.load("wikispeedia-clicks")   # same download as wikispeedia
+memory = clicks.to_state_network(order=2)
+```
+
+A first-order count of these trails counts the step into a restored page
+(`A -> B` above) once per trail it starts, so use `wikispeedia` for
+first-order networks.
+
 Note that `wikispeedia` now exists in two sources — the navigation *paths*
 here, the article *hyperlink graph* in SNAP — so the top-level
 `netgamut.load("wikispeedia")` asks you to pass `source="paths"` or
