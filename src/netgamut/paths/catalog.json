@@ -29,6 +29,31 @@
    "license": "Citation requested by SNAP; article content is Wikipedia-derived."
   },
   {
+   "name": "wikispeedia-clicks",
+   "description": "The Wikispeedia trails (see wikispeedia) as link clicks, for second-order memory networks. A back click is not a link click but a return to an earlier page, which the player had reached from the page before it: it ends the trail, and the next click starts a new one from those two pages, so A;B;C;<;D gives A,B,C and A,B,D. Every trigram is one click with its memory, and none steps back to the page just left; a first-order count of these trails counts the step into a restored page again. Reads the same download as wikispeedia.",
+   "parser": "wikispeedia-clicks",
+   "files": [
+    {
+     "name": "wikispeedia_paths-and-graph.tar.gz",
+     "url": "https://snap.stanford.edu/data/wikispeedia/wikispeedia_paths-and-graph.tar.gz",
+     "description": "Navigation paths and the article hyperlink graph (9.5 MB)"
+    }
+   ],
+   "metadata": {},
+   "shares_download_with": "wikispeedia",
+   "url": "https://snap.stanford.edu/data/wikispeedia.html",
+   "url_template": "",
+   "default_year": null,
+   "default_quarter": null,
+   "nodes": 4604,
+   "num_paths": 66897,
+   "citations": [
+    "Robert West and Jure Leskovec. Human Wayfinding in Information Networks. WWW, 2012.",
+    "Robert West, Joelle Pineau and Doina Precup. Wikispeedia: An Online Game for Inferring Semantic Distances between Concepts. IJCAI, 2009."
+   ],
+   "license": "Citation requested by SNAP; article content is Wikipedia-derived."
+  },
+  {
    "name": "db1b-coupon",
    "description": "US airline itineraries from the BTS Origin and Destination Survey (DB1B), the flight data family behind Rosvall et al. 2014 'Memory in network flows'. A 10% sample of tickets; each itinerary is a sequence of airports (IATA codes) and its weight is the sampled passengers. One quarter per download (~200 MB zip, ~2 GB CSV); pass year= and quarter= to load() for other quarters. Airport coordinates for plotting come from the OpenFlights airports table via .coordinates(); see db1b-city for the same itineraries between metropolitan areas.",
    "parser": "db1b-coupon",

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The `wikispeedia-clicks` paths dataset: the Wikispeedia trails without
+  back-click steps, for memory networks. `wikispeedia` resolves a back click
+  (`<`) as a step back to the previous page, so `A;B;C;<;D` gives
+  `A, B, C, B, D` and the trigram `B -> C -> B` records a step the player
+  never clicked. In `wikispeedia-clicks` a back click instead ends the trail and
+  the next click starts a new one from the two pages before it: `A, B, C` and
+  `A, B, D`. Every trigram is then one click with the page it came from. It
+  reads the same download as `wikispeedia`.
+
 ## 0.5.0
 
 ### Fixed

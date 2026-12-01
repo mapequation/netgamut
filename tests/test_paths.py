@@ -182,6 +182,19 @@ def test_wikispeedia_paths_resolve_back_clicks(tmp_path: Path) -> None:
     ]
 
 
+def test_wikispeedia_clicks_restore_the_page_before_a_back_click(tmp_path: Path) -> None:
+    handle = _handle("wikispeedia-clicks", _wikispeedia_bundle(tmp_path))
+    assert list(handle.paths()) == [
+        (("14th_century", "Time", "Science"), 1.0),
+        (("A", "B", "C"), 1.0),
+        (("A", "B", "D"), 1.0),
+        (("Édouard_Manet", "Earth's_atmosphere"), 1.0),
+        # X;Y;<;<;Z backs out past X to a page the trail does not name, so the click
+        # to Z has no known origin.
+        (("X", "Y"), 1.0),
+    ]
+
+
 def test_wikispeedia_state_network(tmp_path: Path) -> None:
     handle = _handle("wikispeedia", _wikispeedia_bundle(tmp_path))
     net = handle.to_state_network(order=2)

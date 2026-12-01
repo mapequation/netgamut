@@ -52,6 +52,27 @@ def wikispeedia(data: PathData) -> PathStream:
     sequence of articles actually visited: ``A;B;C;<;D`` becomes
     ``A, B, C, B, D``. Unfinished trails are not included.
     """
+    return _wikispeedia_trails(data, restore=False)
+
+
+def wikispeedia_clicks(data: PathData) -> PathStream:
+    """Wikispeedia's finished trails as link clicks, each with the page it came from.
+
+    A back click is not a link click: it returns the player to an earlier
+    page, which they had reached from the page before it. So it ends the
+    trail, and the next click starts a new one from those two pages:
+    ``A;B;C;<;D`` becomes ``A, B, C`` and ``A, B, D``. Every trigram is then
+    one click with its second-order memory, and no trigram steps back to the
+    page just left; a first-order count of these trails counts the step into
+    the restored page (``A -> B``) again.
+    """
+    return _wikispeedia_trails(data, restore=True)
+
+
+def _wikispeedia_trails(data: PathData, *, restore: bool) -> PathStream:
+    """The trails of ``paths_finished.tsv``, a back click resolved as a step back to the
+    previous page or, with *restore*, as the end of the trail and the start of a new
+    one from the two pages before it."""
     directory = data.extract()
     source = next(directory.rglob(_FINISHED_PATHS), None)
     if source is None:
@@ -66,17 +87,24 @@ def wikispeedia(data: PathData) -> PathStream:
                 continue
             trail: list[str] = []
             history: list[str] = []
+            restored = 0  # pages at the start of trail that only restore the memory
             for token in fields[3].split(";"):
                 if token == "<":
                     if history:
                         history.pop()
-                    if history:
-                        trail.append(history[-1])
+                    if not restore:
+                        if history:
+                            trail.append(history[-1])
+                        continue
+                    if len(trail) >= 2 and len(trail) > restored:
+                        yield tuple(trail), 1.0
+                    trail = history[-2:]
+                    restored = len(trail)
                 else:
                     article = unquote(token)
                     history.append(article)
                     trail.append(article)
-            if trail:
+            if len(trail) > restored and (len(trail) >= 2 or not restore):
                 yield tuple(trail), 1.0
 
 
@@ -323,6 +351,7 @@ def code_descriptions(path: Path) -> dict[str, str]:
 #: Dataset parser name -> recipe. The name is stored in the catalog.
 PARSERS: dict[str, Callable[[PathData], PathStream]] = {
     "wikispeedia": wikispeedia,
+    "wikispeedia-clicks": wikispeedia_clicks,
     "db1b-coupon": db1b_coupon,
     "db1b-city": db1b_city,
 }
