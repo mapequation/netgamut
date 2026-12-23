@@ -2,7 +2,7 @@
 
 Browse, download and cache network datasets from Python.
 
-Seven sources are indexed, each in its own subpackage:
+Eight sources are indexed, each in its own subpackage:
 
 | Source | Datasets | Strength |
 |---|---|---|
@@ -12,9 +12,10 @@ Seven sources are indexed, each in its own subpackage:
 | [`netgamut.ogb`](https://ogb.stanford.edu) | 12 | graph-learning benchmarks, with **named** node categories |
 | [`netgamut.pyg`](https://pytorch-geometric.readthedocs.io) | 99 | the graph-learning corpus: citation, web, social, heterophilous |
 | `netgamut.paths` | 3 | curated path data (flight itineraries, navigation trails) for memory networks |
+| `netgamut.cells` | 6 | annotated single-cell atlases as the kNN networks Scanpy builds, with **cell types** as node metadata |
 | [`netgamut.ahorn`](https://ahorn.rwth-aachen.de) | 83 | higher-order data: hypergraphs, simplicial complexes, revision-pinned |
 
-Metadata for all seven **ships inside the package**, so you can explore every
+Metadata for all eight **ships inside the package**, so you can explore every
 dataset — domains, sizes, statistics, citations — without downloading anything.
 When you do ask for data it lands in a shared user-level cache, so a dataset is
 fetched once per machine no matter how many projects, notebooks or virtualenvs
@@ -34,7 +35,7 @@ has the call-by-call migration.
 
 The sites label things differently — SNAP groups by provenance ("Autonomous
 systems graphs"), Netzschleuder tags by domain, AHORN by a vocabulary of its
-own, KONECT by kind of relationship, OGB and PyG by nothing at all — so all seven
+own, KONECT by kind of relationship, OGB and PyG by nothing at all — so all eight
 are mapped onto one vocabulary.
 That makes it possible to compare methods across *kinds of system* rather than
 kinds of provenance:
@@ -973,6 +974,67 @@ here, the article *hyperlink graph* in SNAP — so the top-level
 `source="snap"` rather than guessing.
 
 
+## Single-cell kNN networks
+
+Single-cell analysis clusters cells on a network: each cell is linked to its
+nearest neighbours in an embedding of its gene expression, and the modules are
+read as cell types. The `cells` source holds such networks for annotated
+single-cell atlases, built the way Scanpy's `sc.pp.neighbors` builds them, with
+the experts' annotations as node metadata to score a partition against.
+
+```python
+from netgamut import cells
+
+cells.describe("tabula-sapiens-kidney")
+net = cells.load("tabula-sapiens-kidney")  # 0.7 MB of links
+nodes = net.nodes()
+nodes.columns
+# ('obs_name', 'cell_type', 'free_annotation', 'broad_cell_class', 'compartment',
+#  'cell_type_ontology_term_id', 'donor_id', 'assay', 'tissue')
+nodes.partition("cell_type")               # {0: 6, ...}, for AMI/NMI
+im = net.to_infomap(silent=True)           # weighted, undirected
+```
+
+| Name | Cells | Links | Annotation levels (categories) |
+|---|---:|---:|---|
+| `pbmc68k-reduced` | 700 | 7,950 | bulk_labels (10), phase (3) |
+| `tabula-sapiens-kidney` | 11,376 | 95,015 | cell_type (13), broad_cell_class (7), compartment (3) |
+| `tabula-sapiens-pancreas` | 14,140 | 119,353 | cell_type (23), broad_cell_class (9), compartment (4) |
+| `tabula-sapiens-bone-marrow` | 27,112 | 239,032 | cell_type (25), broad_cell_class (11), compartment (3) |
+| `tabula-sapiens-lung` | 65,847 | 586,215 | cell_type (34), broad_cell_class (17), compartment (4) |
+| `tabula-sapiens-blood` | 85,233 | 744,530 | cell_type (22), broad_cell_class (9), compartment (1) |
+
+Building such a network takes the whole AnnData file, expression matrix
+included: 0.5 to 3 GB for these tissues. So the networks are built once, by
+`scripts/build_cells_networks.py`, and stored in
+[mapequation/netgamut-networks](https://github.com/mapequation/netgamut-networks);
+`load` downloads the stored links, and `nodes()` the annotations. Each entry's
+`source` names the AnnData file it was built from: the Tabula Sapiens tissues
+come from the CELLxGENE Census long-term-support release of 2025-01-30, and
+`pbmc68k-reduced` is the example file that ships with Scanpy, whose
+`bulk_labels` come from correlation with purified reference populations rather
+than from annotators.
+
+The recipe is Scanpy's. Each cell is linked to its `k = 15` nearest cells,
+itself counted, by Euclidean distance in the embedding the authors published
+(scVI for Tabula Sapiens, PCA for the PBMC file), found exactly as with
+Scanpy's `transformer="sklearn"`. Links are weighted with UMAP's fuzzy
+memberships and symmetrised by fuzzy union, which matches Scanpy's
+`connectivities` to float32 precision. `cells.load(name, directed=True)` gives
+the memberships before the union, so a link runs from a cell to the 14 cells it
+chose; flow on that network is not symmetric, which the undirected network
+averages away. For another `k` or embedding, run the script with AnnData and
+SciPy installed:
+
+```bash
+uv run --with anndata --with scipy python scripts/build_cells_networks.py out --k 30
+```
+
+Cell types are not ground truth for community structure: an annotation is an
+expert's call at a resolution the annotators chose, so which of the three
+levels a partition agrees with says as much about the levels as about the
+method.
+
 ## Higher-order data: hypergraphs and complexes
 
 An edge list says two things met. A hypergraph says *how many* met at once, and
@@ -1217,6 +1279,17 @@ and the repository itself, in `ahorn.CITATION`:
 
 Licences on AHORN records are the upstream source's, and grant nothing beyond
 what that source already allowed.
+
+The single-cell datasets belong to their authors: `Dataset.citations` carries
+the atlas paper and, for Tabula Sapiens, CELLxGENE, which distributes it under
+CC BY 4.0. The networks follow Scanpy's and UMAP's construction; cite those
+too when the construction matters:
+
+> F. Alexander Wolf, Philipp Angerer and Fabian J. Theis. *SCANPY: large-scale
+> single-cell gene expression data analysis.* Genome Biology 19, 15 (2018).
+
+> Leland McInnes, John Healy and James Melville. *UMAP: Uniform Manifold
+> Approximation and Projection for Dimension Reduction.* arXiv:1802.03426 (2018).
 
 `generate.lfr` runs Andrea Lancichinetti and Santo Fortunato's own programs,
 downloaded on demand from

@@ -48,6 +48,13 @@ Path data
    :members:
    :exclude-members: Network, StateNetwork, Hypergraph, CacheInfo, CachedDataset, CACHE_ENV_VAR, cache_dir, cache_info, clear_cache, set_cache_dir, DataFile, DownloadError
 
+Single-cell networks
+--------------------
+
+.. automodule:: netgamut.cells
+   :members:
+   :exclude-members: Network, StateNetwork, Hypergraph, CacheInfo, CachedDataset, CACHE_ENV_VAR, cache_dir, cache_info, clear_cache, set_cache_dir, DataFile, DownloadError
+
 AHORN
 -----
 

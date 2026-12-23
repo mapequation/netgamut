@@ -2,7 +2,7 @@
 
 Browse, download and cache network datasets from Python.
 
-Seven sources are indexed, each in its own subpackage:
+Eight sources are indexed, each in its own subpackage:
 
 | Source | Datasets | Strength |
 |---|---|---|
@@ -12,9 +12,10 @@ Seven sources are indexed, each in its own subpackage:
 | [`netgamut.ogb`](https://ogb.stanford.edu) | 12 | graph-learning benchmarks, with **named** node categories |
 | [`netgamut.pyg`](https://pytorch-geometric.readthedocs.io) | 99 | the graph-learning corpus: citation, web, social, heterophilous |
 | `netgamut.paths` | 3 | curated path data (flight itineraries, navigation trails) for memory networks |
+| `netgamut.cells` | 6 | annotated single-cell atlases as the kNN networks Scanpy builds, with **cell types** as node metadata |
 | [`netgamut.ahorn`](https://ahorn.rwth-aachen.de) | 83 | higher-order data: hypergraphs, simplicial complexes, revision-pinned |
 
-Metadata for all seven **ships inside the package**, so you can explore every
+Metadata for all eight **ships inside the package**, so you can explore every
 dataset — domains, sizes, statistics, citations — without downloading anything.
 When you do ask for data it lands in a shared user-level cache, so a dataset is
 fetched once per machine no matter how many projects, notebooks or virtualenvs
@@ -34,7 +35,7 @@ has the call-by-call migration.
 
 The sites label things differently — SNAP groups by provenance ("Autonomous
 systems graphs"), Netzschleuder tags by domain, AHORN by a vocabulary of its
-own, KONECT by kind of relationship, OGB and PyG by nothing at all — so all seven
+own, KONECT by kind of relationship, OGB and PyG by nothing at all — so all eight
 are mapped onto one vocabulary.
 That makes it possible to compare methods across *kinds of system* rather than
 kinds of provenance:

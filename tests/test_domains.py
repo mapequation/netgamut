@@ -57,6 +57,7 @@ def test_sources_are_registered() -> None:
         "ogb",
         "pyg",
         "paths",
+        "cells",
         "ahorn",
     )
 

@@ -16,6 +16,7 @@ import pytest
 
 from netgamut._core import cache as _cache
 from netgamut.ahorn import _catalog as _ahorn_catalog
+from netgamut.cells import _catalog as _cells_catalog
 from netgamut.konect import _catalog as _konect_catalog
 from netgamut.netzschleuder import _catalog as _nz_catalog
 from netgamut.paths import _catalog as _paths_catalog
@@ -153,6 +154,7 @@ def isolated_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(_catalog, "_cached", None, raising=False)
     monkeypatch.setattr(_nz_catalog, "_cached", None, raising=False)
     monkeypatch.setattr(_paths_catalog, "_cached", None, raising=False)
+    monkeypatch.setattr(_cells_catalog, "_cached", None, raising=False)
     monkeypatch.setattr(_ahorn_catalog, "_cached", None, raising=False)
     monkeypatch.setattr(_konect_catalog, "_cached", None, raising=False)
     yield root
