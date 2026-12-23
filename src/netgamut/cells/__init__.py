@@ -1,51 +1,37 @@
-"""Single-cell kNN networks, built from annotated atlases.
+"""Single-cell kNN networks from annotated atlases.
 
-Single-cell RNA sequencing is where community detection meets a large field
-that uses it every day: cells are clustered on a graph that links each cell to
-its nearest neighbours in an embedding of its gene expression, and the
-clusters are read as cell types. This source curates annotated datasets and
-builds that graph the way Scanpy's ``sc.pp.neighbors`` does, so the networks
-are the ones a single-cell analysis would cluster::
+Single-cell analysis clusters cells on a network: each cell is linked to its
+nearest neighbours in an embedding of its gene expression, and the modules
+are read as cell types. This source holds such networks for annotated
+datasets, with the experts' annotations as node metadata::
 
     from netgamut import cells
 
-    net = cells.load("tabula-sapiens-kidney")   # 11,376 cells, scVI embedding
+    net = cells.load("tabula-sapiens-kidney")   # 11,376 cells, 0.7 MB
     nodes = net.nodes()
     nodes["cell_type"]                # {0: 'kidney epithelial cell', ...}
     nodes.partition("cell_type")      # {0: 6, ...}, for AMI/NMI
     im = net.to_infomap(silent=True)
 
-**The graph is a construction, so its recipe is part of the dataset.** Each
-cell is linked to its ``k`` nearest neighbours (``k = 15`` counts the cell
-itself, as in Scanpy) by Euclidean distance in the embedding the authors
-published -- scVI for Tabula Sapiens -- and the links are weighted with UMAP's
-fuzzy memberships, symmetrised by fuzzy union. Those are Scanpy's
-``connectivities`` to float32 precision; the search is exact, as with Scanpy's
-``transformer="sklearn"``. ``k``, the embedding and the direction are
-arguments::
+The networks are built once, from the AnnData file the authors published, by
+``scripts/build_cells_networks.py`` in the netgamut repository, and stored in
+mapequation/netgamut-networks; ``load`` downloads those files. The recipe is
+Scanpy's ``sc.pp.neighbors``: ``k = 15`` nearest cells (the cell itself
+counted) by Euclidean distance in the published embedding -- scVI for Tabula
+Sapiens -- found exactly, and weighted with UMAP's fuzzy memberships,
+symmetrised by fuzzy union. ``Dataset.source`` names the file it was built
+from and ``Dataset.embedding`` the embedding.
 
-    cells.load("tabula-sapiens-lung", k=30)
-    cells.load("tabula-sapiens-lung", embedding="X_pca")
-    cells.load("tabula-sapiens-lung", directed=True)   # each cell's own neighbours
-
-``directed=True`` keeps UMAP's memberships before the union, so a link runs
-from a cell to the cells it chose. Flow on that graph is not symmetric, which
-is information the undirected graph averages away.
-
-**The first load needs the ``[cells]`` extra and is the expensive one.** It
-downloads the ``.h5ad`` file -- the full expression matrix comes with it, from
-2 MB to over 3 GB -- reads the embedding and the annotations, and writes
-``edges.csv.gz`` and ``nodes.csv.gz`` into the cache. Every later load reads
-those and imports neither AnnData nor SciPy. ``keep_h5ad=False`` deletes the
-download once the network is written; another ``k`` or embedding then
-downloads it again.
+``load(name, directed=True)`` returns the memberships before the union
+instead, so a link runs from a cell to the ``k - 1`` cells it chose. Flow on
+that network is not symmetric, which the undirected network averages away.
 
 **Annotations are not ground truth for community structure.** A cell type is
 an expert's call from marker genes, at a resolution the annotators chose, and
-the same atlas ships several: ``cell_type`` (the Cell Ontology term),
-``broad_cell_class`` and ``compartment`` for Tabula Sapiens. Which one a
-partition agrees with is a finding about the resolution as much as about the
-method; see :mod:`netgamut._core.nodes`.
+Tabula Sapiens ships three: ``cell_type`` (a Cell Ontology term),
+``broad_cell_class`` and ``compartment``. Which one a partition agrees with
+says as much about the level as about the method; see
+:mod:`netgamut._core.nodes`.
 
 Please cite the datasets you use; see ``Dataset.citations``.
 """
@@ -54,15 +40,12 @@ from __future__ import annotations
 
 import csv
 import gzip
-import json
-import os
-import warnings
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from .._core.cache import cache_dir, cache_info, clear_cache, set_cache_dir, sidecar_path
+from .._core.cache import cache_dir, cache_info, clear_cache, set_cache_dir
 from .._core.cache import dataset_dir as _dataset_dir
 from .._core.columns import Columns
 from .._core.domains import DOMAINS
@@ -72,10 +55,9 @@ from .._core.models import DataFile
 from .._core.network import Network
 from .._core.nodes import NodeTable
 from ._catalog import Catalog, load_catalog, refresh
-from ._models import DEFAULT_K, Dataset
+from ._models import Dataset
 
 __all__ = [
-    "DEFAULT_K",
     "DOMAINS",
     "Catalog",
     "DataFile",
@@ -98,11 +80,7 @@ __all__ = [
 ]
 
 SOURCE = "cells"
-_EDGES = "edges.csv.gz"
-_NODES = "nodes.csv.gz"
-_META = "meta.json"
-_INSTALL = 'pip install "netgamut[cells]"'
-_WEIGHTED = Columns(weight=2, names=("source", "target", "weight"), delimiter=",")
+_WEIGHTED = Columns(weight=2, names=("source", "target", "weight"), delimiter=",", header_row=True)
 
 
 def catalog(*, reload: bool = False) -> Catalog:
@@ -138,7 +116,7 @@ def search(
 ) -> tuple[Dataset, ...]:
     """Find single-cell datasets by name, description or domain.
 
-    Edge counts are those of the default network, ``k = 15`` and undirected.
+    Edge counts are those of the undirected network.
     """
     return catalog().search(
         query,
@@ -161,19 +139,15 @@ def describe(name: str) -> str:
     if dataset.nodes is not None:
         lines.append(f"Cells       {dataset.nodes:,}")
     if dataset.edges is not None:
-        lines.append(f"Links       {dataset.edges:,} (k = {DEFAULT_K}, undirected)")
-    if dataset.embedding:
-        others = [item for item in dataset.embeddings if item != dataset.embedding]
-        tail = f"; also {', '.join(others)}" if others else ""
-        lines.append(f"Embedding   {dataset.embedding}{tail}")
+        lines.append(f"Links       {dataset.edges:,} undirected, k = {dataset.k}")
     if dataset.columns:
         lines.append(f"Annotations {', '.join(dataset.columns)}")
     if dataset.description:
         lines.append(f"Summary     {dataset.description[:400]}")
     lines.append(f"Page        {dataset.url}")
-    artifact = dataset.primary_file
-    if artifact is not None:
-        lines.append(f"Download    {artifact.description or artifact.name}")
+    if dataset.source is not None:
+        lines.append(f"Built from  {dataset.source.url}")
+        lines.append(f"            obsm[{dataset.embedding!r}]")
     if dataset.citations:
         lines.append("")
         lines.append("Source")
@@ -184,219 +158,51 @@ def describe(name: str) -> str:
     return "\n".join(lines)
 
 
-def _variant(embedding: str, k: int, directed: bool) -> str:
-    """The cache directory name for one construction of the network."""
-    return f"knn-{embedding}-k{k}" + ("-directed" if directed else "")
+def _role(directed: bool) -> str:
+    return "links-directed" if directed else "links"
 
 
-def _artifact(dataset: Dataset) -> tuple[DataFile, Path]:
-    """The ``.h5ad`` download and where it is cached."""
-    artifact = dataset.primary_file
-    if artifact is None:  # pragma: no cover - every catalogued entry has one
-        raise LookupError(f"{dataset.name!r} lists no downloadable file.")
-    return artifact, _dataset_dir(SOURCE, dataset.name) / Path(artifact.name).name
+def _target(dataset: Dataset, role: str) -> Path:
+    return _dataset_dir(SOURCE, dataset.name) / Path(dataset.file(role).name).name
 
 
 def load(
     name: str,
     *,
-    k: int = DEFAULT_K,
-    embedding: str | None = None,
     directed: bool = False,
-    keep_h5ad: bool = True,
     force: bool = False,
     progress: Callable[[int, int | None], None] | bool | None = None,
     max_bytes: int | None = None,
 ) -> Network:
-    """Build the kNN network of *name* if it is not already cached, and return it.
-
-    The first call for a dataset downloads its ``.h5ad`` file and needs the
-    ``[cells]`` extra; the first call for each ``k``, *embedding* and
-    *directed* builds that network and writes it to the cache. Later calls
-    read plain CSV.
+    """Download *name*'s links if not already cached, and return a handle to them.
 
     Args:
         name: Entry name, case-insensitive.
-        k: Neighbours per cell, the cell itself included, as Scanpy counts
-            ``n_neighbors``. Each cell links to ``k - 1`` others.
-        embedding: The ``obsm`` key to measure distances in; defaults to the
-            one the catalog names (``Dataset.embedding``).
-        directed: Return each cell's links to its own neighbours, weighted by
-            UMAP's memberships before they are symmetrised.
-        keep_h5ad: Keep the downloaded file once the network is written.
-        force: Download and build again even if cached.
-        max_bytes: Refuse a download larger than this.
-
-    Raises:
-        KeyError: No such dataset, or no such embedding in it.
-        ImportError: The network must be built and AnnData or SciPy is missing.
-        DownloadError: The transfer failed or exceeded *max_bytes*.
+        directed: Each cell's links to its own ``k - 1`` neighbours, weighted
+            by UMAP's memberships before they are symmetrised.
     """
     dataset = info(name)
-    representation = embedding or dataset.embedding
-    if dataset.embeddings and representation not in dataset.embeddings:
-        raise KeyError(
-            f"{dataset.name!r} has no embedding {representation!r}. "
-            f"Available: {', '.join(dataset.embeddings)}."
-        )
-    base = _dataset_dir(SOURCE, dataset.name)
-    variant = base / _variant(representation, k, directed)
-    edges, meta_path = variant / _EDGES, variant / _META
-
-    if force or not meta_path.is_file() or not (base / _NODES).is_file():
-        source, h5ad = _artifact(dataset)
-        _download_file(source.url, h5ad, force=force, progress=progress, max_bytes=max_bytes)
-        _materialise(dataset, h5ad, base, variant, representation, k, directed)
-        if not keep_h5ad:
-            h5ad.unlink(missing_ok=True)
-            sidecar_path(h5ad).unlink(missing_ok=True)
-
-    meta = json.loads(meta_path.read_text())
-    resolved = replace(dataset, directed=directed, edges=meta["edges"], nodes=meta["nodes"])
-    artifact = DataFile(
-        name=_EDGES,
-        url=dataset.url,
-        description=f"{dataset.name}: kNN graph, k = {k}, {representation}"
-        + (", directed" if directed else ""),
-    )
+    artifact = dataset.file(_role(directed))
+    target = _target(dataset, _role(directed))
+    _download_file(artifact.url, target, force=force, progress=progress, max_bytes=max_bytes)
+    if directed:
+        dataset = replace(dataset, directed=True, edges=dataset.edges_directed)
     return Network(
-        dataset=resolved,
-        file=artifact,
-        archive_path=edges,
-        source=SOURCE,
-        columns=_WEIGHTED,
+        dataset=dataset, file=artifact, archive_path=target, source=SOURCE, columns=_WEIGHTED
     )
-
-
-def _read_annotated(dataset: Dataset, h5ad: Path, embedding: str) -> tuple[Any, Any]:
-    """The embedding and the ``obs`` table, read without loading the expression matrix."""
-    try:
-        import anndata
-        import numpy as np
-    except ImportError as error:  # pragma: no cover - depends on install
-        raise ImportError(
-            f"Building {dataset.name!r} for the first time needs AnnData and SciPy. "
-            f"Install them with `{_INSTALL}`. Once built, the network is read from "
-            f"plain files and neither is needed."
-        ) from error
-
-    with warnings.catch_warnings():
-        # Older files keep the neighbour graph in uns, and AnnData warns as it
-        # moves it; that graph is not read here.
-        warnings.simplefilter("ignore", FutureWarning)
-        adata = anndata.read_h5ad(h5ad, backed="r")
-    try:
-        if embedding not in adata.obsm:
-            raise KeyError(
-                f"{h5ad.name} has no obsm[{embedding!r}]. "
-                f"Available: {', '.join(adata.obsm.keys())}."
-            )
-        points = np.asarray(adata.obsm[embedding], dtype=np.float64)
-        obs = adata.obs.copy()
-    finally:
-        if adata.file is not None:
-            adata.file.close()
-    return points, obs
-
-
-def _materialise(
-    dataset: Dataset,
-    h5ad: Path,
-    base: Path,
-    variant: Path,
-    embedding: str,
-    k: int,
-    directed: bool,
-) -> None:
-    """Build one network from the downloaded file and write it out as plain files.
-
-    This is the only place AnnData and SciPy are imported. Files are written
-    under temporary names and renamed into place, ``meta.json`` last, so an
-    interrupted build is never mistaken for a finished one.
-    """
-    points, obs = _read_annotated(dataset, h5ad, embedding)
-
-    import numpy as np
-    from scipy.sparse import triu
-
-    from ._knn import memberships, nearest_neighbors, symmetrize
-
-    _write_nodes(dataset, obs, base / _NODES)
-
-    indices, distances = nearest_neighbors(points, k)
-    graph = memberships(indices, distances)
-    if not directed:
-        graph = triu(symmetrize(graph), k=1)
-    graph = graph.tocoo()
-
-    order = np.lexsort((graph.col, graph.row))
-    rows = graph.row[order].tolist()
-    cols = graph.col[order].tolist()
-    weights = graph.data[order].tolist()
-
-    variant.mkdir(parents=True, exist_ok=True)
-    partial = variant / (_EDGES + ".part")
-    with gzip.open(partial, "wt", newline="") as handle:
-        writer = csv.writer(handle)
-        writer.writerows(
-            (source, target, f"{weight:.7g}")
-            for source, target, weight in zip(rows, cols, weights, strict=True)
-        )
-    os.replace(partial, variant / _EDGES)
-
-    meta = {
-        "dataset": dataset.name,
-        "nodes": int(points.shape[0]),
-        "edges": int(graph.nnz),
-        "directed": directed,
-        "k": k,
-        "embedding": embedding,
-        "weights": "umap fuzzy membership" + ("" if directed else ", fuzzy union"),
-        "source_file": h5ad.name,
-    }
-    partial = variant / (_META + ".part")
-    partial.write_text(json.dumps(meta, indent=2) + "\n")
-    os.replace(partial, variant / _META)
-
-
-def _write_nodes(dataset: Dataset, obs: Any, path: Path) -> None:
-    """Write the catalogued annotation columns, one row per cell in file order."""
-    columns = [column for column in dataset.columns if column in obs.columns]
-    names = [str(item) for item in obs.index]
-    values = [[_cell(item) for item in obs[column].tolist()] for column in columns]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    partial = path.with_name(path.name + ".part")
-    with gzip.open(partial, "wt", newline="") as handle:
-        writer = csv.writer(handle)
-        writer.writerow(("node", "obs_name", *columns))
-        for node, cell_name in enumerate(names):
-            writer.writerow((node, cell_name, *(column[node] for column in values)))
-    os.replace(partial, path)
-
-
-def _cell(value: Any) -> str:
-    """One annotation as text; missing values become empty."""
-    if value is None:
-        return ""
-    text = str(value)
-    return "" if text in {"nan", "NaN", "None"} else text
 
 
 def node_table(network: Network) -> NodeTable:
-    """Read a built dataset's per-cell annotations into the shared shape.
+    """Read a dataset's per-cell annotations into the shared shape.
 
-    Reads the ``nodes.csv.gz`` written at the first build, so it needs neither
-    AnnData nor SciPy. ``obs_name`` is the cell's barcode or id in the
-    ``.h5ad`` file, for joining back to the expression data.
-
-    Raises:
-        LookupError: The dataset has not been built, or carries no annotations.
+    Downloads ``nodes.csv.gz`` beside the links on first use. ``obs_name`` is
+    the cell's id in the AnnData file, for joining back to the expression data.
     """
-    path = network.archive_path.parent.parent / _NODES
-    if not path.is_file():
-        raise LookupError(f"{network.name!r} has no built {_NODES}; call cells.load() first.")
+    dataset = info(network.dataset.name)
+    target = _target(dataset, "nodes")
+    _download_file(dataset.file("nodes").url, target)
 
-    with gzip.open(path, "rt", newline="") as handle:
+    with gzip.open(target, "rt", newline="") as handle:
         reader = csv.reader(handle)
         header = next(reader, [])
         columns = [cell.strip() for cell in header[1:]]
@@ -408,20 +214,12 @@ def node_table(network: Network) -> NodeTable:
             for column, cell in zip(columns, record[1:], strict=False):
                 if cell:
                     values[column][node] = cell
-
-    if not any(values.values()):
-        raise LookupError(f"{network.name!r} carries no per-cell annotations.")
-    return NodeTable(values=values, origin=f"{SOURCE}/{network.name}")
+    return NodeTable(values=values, origin=f"{SOURCE}/{dataset.name}")
 
 
-def is_cached(
-    name: str, *, k: int = DEFAULT_K, embedding: str | None = None, directed: bool = False
-) -> bool:
-    """Whether that network of *name* is already built, without fetching anything."""
+def is_cached(name: str, *, directed: bool = False) -> bool:
+    """Whether *name*'s links are already downloaded, without fetching anything."""
     try:
-        dataset = info(name)
-    except KeyError:
+        return _target(info(name), _role(directed)).is_file()
+    except (KeyError, LookupError):
         return False
-    base = _dataset_dir(SOURCE, dataset.name)
-    variant = base / _variant(embedding or dataset.embedding, k, directed)
-    return (variant / _META).is_file() and (base / _NODES).is_file()

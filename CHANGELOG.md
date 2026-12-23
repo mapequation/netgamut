@@ -7,12 +7,11 @@
 - A `cells` source: annotated single-cell atlases as the kNN networks
   single-cell analysis clusters, with each cell's annotations as node
   metadata. Five Tabula Sapiens tissues (kidney, pancreas, bone marrow, lung,
-  blood; 11,376 to 85,233 cells) and Scanpy's `pbmc68k_reduced`. The network
-  is built from the embedding the authors published, with `k = 15` and UMAP's
-  fuzzy-union weights, which matches Scanpy's `sc.pp.neighbors`
-  connectivities to float32 precision; `k`, the embedding and
-  `directed=True` are arguments. The first load needs the new `cells` extra
-  (AnnData, SciPy); later loads read plain CSV.
+  blood; 11,376 to 85,233 cells) and Scanpy's `pbmc68k_reduced`, undirected and
+  directed. The networks are built once by `scripts/build_cells_networks.py`,
+  as Scanpy's `sc.pp.neighbors` builds them (`k = 15`, UMAP weights), and
+  stored in mapequation/netgamut-networks, so loading one needs no extra
+  packages.
 - The `wikispeedia-clicks` paths dataset: the Wikispeedia trails without
   back-click steps, for memory networks. `wikispeedia` resolves a back click
   (`<`) as a step back to the previous page, so `A;B;C;<;D` gives

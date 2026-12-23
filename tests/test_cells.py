@@ -1,9 +1,9 @@
-"""The curated single-cell source: kNN construction, catalog, build and registration."""
+"""The curated single-cell source: the build script's kNN construction, catalog, loading."""
 
 from __future__ import annotations
 
 import gzip
-import shutil
+import importlib.util
 from pathlib import Path
 from typing import Any
 
@@ -14,8 +14,22 @@ import netgamut
 from netgamut import cells
 from netgamut.__main__ import main
 
+STORE = "https://raw.githubusercontent.com/mapequation/netgamut-networks/main/single-cell/"
+
 pytest.importorskip("scipy")
-from netgamut.cells import _knn  # noqa: E402
+
+
+def _script() -> Any:
+    """``scripts/build_cells_networks.py``, which builds the stored networks."""
+    path = Path(__file__).resolve().parent.parent / "scripts" / "build_cells_networks.py"
+    spec = importlib.util.spec_from_file_location("build_cells_networks", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_knn = _script()
 
 # Twelve points in 3-D, and Scanpy 1.12's connectivities for them with
 # sc.pp.neighbors(n_neighbors=5, transformer="sklearn"), upper triangle,
@@ -100,12 +114,14 @@ def test_k_out_of_range_is_refused() -> None:
 def test_catalog_entries_are_complete() -> None:
     assert len(cells.catalog()) >= 2
     for dataset in cells.datasets():
-        assert dataset.primary_file is not None
-        assert dataset.primary_file.url.startswith("https://")
-        assert dataset.primary_file.name.endswith(".h5ad")
-        assert dataset.embedding in dataset.embeddings
+        assert dataset.source is not None and dataset.source.name.endswith(".h5ad")
+        assert dataset.embedding.startswith("X_")
+        for role in ("links", "links-directed", "nodes"):
+            url = dataset.file(role).url
+            assert url.startswith(STORE) and url.endswith(f"/{dataset.name}/{role}.csv.gz")
         assert dataset.columns, dataset.name
         assert dataset.nodes and dataset.edges
+        assert dataset.edges_directed == dataset.nodes * (dataset.k - 1)
         assert dataset.domains == ("Biological",)
         assert dataset.directed is False
         assert dataset.citations and dataset.license
@@ -116,6 +132,7 @@ def test_info_search_and_describe() -> None:
     kidney = cells.info("Tabula-Sapiens-Kidney")
     assert kidney.name == "tabula-sapiens-kidney"
     assert kidney.embedding == "X_scvi"
+    assert kidney.k == 15
     assert "cell_type" in kidney.columns
     assert cells.search("pbmc")[0].name == "pbmc68k-reduced"
     assert all(item.nodes <= 1000 for item in cells.search(max_nodes=1000))  # type: ignore[operator]
@@ -142,154 +159,65 @@ def test_cli_lists_and_describes(capsys: pytest.CaptureFixture[str]) -> None:
     assert "bulk_labels" in capsys.readouterr().out
 
 
-# -- building from an .h5ad -----------------------------------------------
+# -- loading the stored files ----------------------------------------------
 @pytest.fixture
-def toy_h5ad(tmp_path: Path) -> Path:
-    """A small AnnData file shaped like a Tabula Sapiens download."""
-    anndata = pytest.importorskip("anndata")
-    import pandas as pd
-
-    rng = np.random.default_rng(3)
-    n = 60
-    groups = np.repeat(["T cell", "B cell", "monocyte"], n // 3)
-    centres = {"T cell": 0.0, "B cell": 6.0, "monocyte": 12.0}
-    scvi = np.stack([rng.normal(loc=centres[group], size=4) for group in groups])
-    obs = pd.DataFrame(
-        {
-            "cell_type": pd.Categorical(groups),
-            "compartment": pd.Categorical(
-                ["lymphoid" if group != "monocyte" else "myeloid" for group in groups]
-            ),
-            "donor_id": pd.Categorical(["TSP1"] * n),
-            "unused": np.arange(n),
-        },
-        index=[f"cell{i}" for i in range(n)],
-    )
-    adata = anndata.AnnData(X=np.zeros((n, 2), dtype=np.float32), obs=obs)
-    adata.obsm["X_scvi"] = scvi.astype(np.float32)
-    adata.obsm["X_pca"] = scvi[:, :3].astype(np.float32)
-    path = tmp_path / "toy.h5ad"
-    adata.write_h5ad(path)
-    return path
-
-
-@pytest.fixture
-def toy_dataset(toy_h5ad: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
-    """Point the catalog at one entry whose download copies *toy_h5ad*."""
-    entry = cells.Dataset(
-        name="toy-atlas",
-        description="toy",
-        files=(cells.DataFile("toy.h5ad", "https://example.org/toy.h5ad"),),
-        url="https://example.org",
-        embedding="X_scvi",
-        embeddings=("X_pca", "X_scvi"),
-        columns=("cell_type", "compartment", "donor_id"),
-        nodes=60,
-        citations=("Toy.",),
-        license="CC0",
-    )
-    monkeypatch.setattr(cells._catalog, "_cached", cells.Catalog(datasets=(entry,)))
+def stored(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> dict[str, int]:
+    """Serve the kidney's three files from a tiny fake store; count the downloads."""
+    files = {
+        "links.csv.gz": "source,target,weight\n0,1,1\n0,2,0.5\n1,2,0.25\n",
+        "links-directed.csv.gz": "source,target,weight\n0,1,1\n1,0,1\n2,0,0.5\n2,1,0.25\n",
+        "nodes.csv.gz": (
+            "node,obs_name,cell_type,free_annotation,broad_cell_class,compartment,"
+            "cell_type_ontology_term_id,donor_id,assay,tissue\n"
+            "0,AAAC-1,T cell,cd4 t,t cell,Immune,CL:0000084,TSP2,10x,kidney\n"
+            "1,AAAG-1,T cell,cd8 t,t cell,Immune,CL:0000084,TSP2,10x,kidney\n"
+            "2,AAAT-1,B cell,,b cell,Immune,CL:0000236,TSP2,10x,kidney\n"
+        ),
+    }
     calls = {"downloads": 0}
 
     def fake_download(url: str, target: Path, **_: Any) -> Path:
         if not target.exists():
             calls["downloads"] += 1
-            shutil.copy(toy_h5ad, target)
+            target.write_bytes(gzip.compress(files[url.rsplit("/", 1)[-1]].encode()))
         return target
 
     monkeypatch.setattr(cells, "_download_file", fake_download)
     return calls
 
 
-def _rows(path: Path) -> list[list[str]]:
-    with gzip.open(path, "rt") as handle:
-        return [line.rstrip("\n").split(",") for line in handle]
-
-
-def test_load_builds_the_undirected_graph(toy_dataset: dict[str, int]) -> None:
-    net = cells.load("toy-atlas")
+def test_load_reads_weighted_links(stored: dict[str, int]) -> None:
+    net = cells.load("tabula-sapiens-kidney")
     assert net.source == "cells"
     assert net.dataset.directed is False
     assert net.weighted_links
-    rows = _rows(net.archive_path)
-    assert all(int(source) < int(target) for source, target, _ in rows)
-    assert net.dataset.edges == len(rows)
-    assert all(0 < float(weight) <= 1 for _, _, weight in rows)
-
-    # Same graph as building it by hand from the embedding.
-    import anndata
-
-    points = np.asarray(anndata.read_h5ad(cells._artifact(net.dataset)[1]).obsm["X_scvi"])
-    union = _knn.symmetrize(_knn.memberships(*_knn.nearest_neighbors(points, 15)))
-    assert len(rows) == (union.nnz // 2)
-
-    # The three groups are far apart, so no link crosses between them.
-    nodes = net.nodes()
-    cell_type = nodes["cell_type"]
-    assert all(cell_type[int(s)] == cell_type[int(t)] for s, t, _ in rows)
+    assert list(net.edges()) == [("0", "1"), ("0", "2"), ("1", "2")]
+    assert stored["downloads"] == 1
+    assert cells.is_cached("tabula-sapiens-kidney")
+    assert not cells.is_cached("tabula-sapiens-kidney", directed=True)
 
 
-def test_nodes_carry_the_catalogued_annotations(toy_dataset: dict[str, int]) -> None:
-    nodes = cells.load("toy-atlas").nodes()
-    assert nodes.columns == ("obs_name", "cell_type", "compartment", "donor_id")
-    assert nodes["obs_name"][0] == "cell0"
-    assert nodes.categories("cell_type") == ("B cell", "T cell", "monocyte")
-    assert len(set(nodes.partition("compartment").values())) == 2
-    assert "unused" not in nodes
+def test_directed_is_its_own_file(stored: dict[str, int]) -> None:
+    net = cells.load("tabula-sapiens-kidney", directed=True)
+    assert net.dataset.directed is True
+    assert net.dataset.edges == cells.info("tabula-sapiens-kidney").edges_directed
+    assert ("1", "0") in set(net.edges())
+
+
+def test_nodes_carry_the_annotations(stored: dict[str, int]) -> None:
+    nodes = cells.load("tabula-sapiens-kidney").nodes()
+    assert nodes.columns[:3] == ("obs_name", "cell_type", "free_annotation")
+    assert nodes["cell_type"] == {0: "T cell", 1: "T cell", 2: "B cell"}
+    assert nodes.partition("cell_type") == {0: 1, 1: 1, 2: 0}
+    assert 2 not in nodes["free_annotation"]  # empty is missing, not a category
     assert nodes.labels() == {}  # barcodes are not node names
+    cells.load("tabula-sapiens-kidney").nodes()
+    assert stored["downloads"] == 2  # links and nodes, each once
 
 
-def test_variants_are_cached_separately(toy_dataset: dict[str, int]) -> None:
-    default = cells.load("toy-atlas")
-    wider = cells.load("toy-atlas", k=30)
-    pca = cells.load("toy-atlas", embedding="X_pca")
-    directed = cells.load("toy-atlas", directed=True)
-    paths = {default.archive_path, wider.archive_path, pca.archive_path, directed.archive_path}
-    assert len(paths) == 4
-    assert toy_dataset["downloads"] == 1
-    assert wider.dataset.edges > default.dataset.edges  # type: ignore[operator]
-    assert cells.is_cached("toy-atlas", k=30)
-    assert not cells.is_cached("toy-atlas", k=20)
-
-    assert directed.dataset.directed is True
-    rows = _rows(directed.archive_path)
-    out_degree: dict[str, int] = {}
-    for source, _, _ in rows:
-        out_degree[source] = out_degree.get(source, 0) + 1
-    assert set(out_degree.values()) == {14}  # k - 1 neighbours each
-    assert directed.dataset.edges == 60 * 14
-
-
-def test_second_load_reads_the_cache(
-    toy_dataset: dict[str, int], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    first = cells.load("toy-atlas")
-
-    def refuse(*_: Any, **__: Any) -> None:
-        raise AssertionError("built twice")
-
-    monkeypatch.setattr(cells, "_materialise", refuse)
-    again = cells.load("toy-atlas")
-    assert again.archive_path == first.archive_path
-    assert again.dataset.edges == first.dataset.edges
-
-
-def test_keep_h5ad_false_removes_the_download(toy_dataset: dict[str, int]) -> None:
-    net = cells.load("toy-atlas", keep_h5ad=False)
-    assert not cells._artifact(net.dataset)[1].exists()
-    assert net.archive_path.is_file()
-    assert net.nodes().columns  # annotations survive without the file
-
-
-def test_unknown_embedding_is_refused(toy_dataset: dict[str, int]) -> None:
-    with pytest.raises(KeyError, match="no embedding 'X_umap'"):
-        cells.load("toy-atlas", embedding="X_umap")
-
-
-def test_to_infomap_reads_the_weights(toy_dataset: dict[str, int]) -> None:
+def test_to_infomap_reads_the_weights(stored: dict[str, int]) -> None:
     pytest.importorskip("infomap")
-    net = cells.load("toy-atlas")
-    im = net.to_infomap(silent=True, two_level=True, num_trials=2, seed=1)
-    result = im.run()
-    assert im.num_nodes == 60
-    assert result.num_top_modules == 3
+    im = cells.load("tabula-sapiens-kidney").to_infomap(silent=True)
+    im.run()
+    assert im.num_nodes == 3
+    assert im.num_links == 3

@@ -356,18 +356,17 @@ here, the article *hyperlink graph* in SNAP — so the top-level
 
 ## Single-cell kNN networks
 
-Single-cell analysis clusters cells on a network: each cell is linked to
-its nearest neighbours in an embedding of its gene expression, and the modules
-are read as cell types. The `cells` source curates annotated single-cell atlases
-and builds that network the way Scanpy's `sc.pp.neighbors` does, so it is the
-graph a single-cell analysis would cluster, with the experts' annotations as
-node metadata to score a partition against.
+Single-cell analysis clusters cells on a network: each cell is linked to its
+nearest neighbours in an embedding of its gene expression, and the modules are
+read as cell types. The `cells` source holds such networks for annotated
+single-cell atlases, built the way Scanpy's `sc.pp.neighbors` builds them, with
+the experts' annotations as node metadata to score a partition against.
 
 ```python
 from netgamut import cells
 
 cells.describe("tabula-sapiens-kidney")
-net = cells.load("tabula-sapiens-kidney")  # first load: 456 MB .h5ad, then plain CSV
+net = cells.load("tabula-sapiens-kidney")  # 0.7 MB of links
 nodes = net.nodes()
 nodes.columns
 # ('obs_name', 'cell_type', 'free_annotation', 'broad_cell_class', 'compartment',
@@ -376,49 +375,40 @@ nodes.partition("cell_type")               # {0: 6, ...}, for AMI/NMI
 im = net.to_infomap(silent=True)           # weighted, undirected
 ```
 
-| Name | Cells | Links | Annotation levels (categories) | Download |
-|---|---:|---:|---|---:|
-| `pbmc68k-reduced` | 700 | 7,950 | bulk_labels (10), phase (3) | 2 MB |
-| `tabula-sapiens-kidney` | 11,376 | 95,015 | cell_type (13), broad_cell_class (7), compartment (3) | 456 MB |
-| `tabula-sapiens-pancreas` | 14,140 | 119,353 | cell_type (23), broad_cell_class (9), compartment (4) | 745 MB |
-| `tabula-sapiens-bone-marrow` | 27,112 | 239,032 | cell_type (25), broad_cell_class (11), compartment (3) | 1.0 GB |
-| `tabula-sapiens-lung` | 65,847 | 586,215 | cell_type (34), broad_cell_class (17), compartment (4) | 3.2 GB |
-| `tabula-sapiens-blood` | 85,233 | 744,530 | cell_type (22), broad_cell_class (9), compartment (1) | 2.6 GB |
+| Name | Cells | Links | Annotation levels (categories) |
+|---|---:|---:|---|
+| `pbmc68k-reduced` | 700 | 7,950 | bulk_labels (10), phase (3) |
+| `tabula-sapiens-kidney` | 11,376 | 95,015 | cell_type (13), broad_cell_class (7), compartment (3) |
+| `tabula-sapiens-pancreas` | 14,140 | 119,353 | cell_type (23), broad_cell_class (9), compartment (4) |
+| `tabula-sapiens-bone-marrow` | 27,112 | 239,032 | cell_type (25), broad_cell_class (11), compartment (3) |
+| `tabula-sapiens-lung` | 65,847 | 586,215 | cell_type (34), broad_cell_class (17), compartment (4) |
+| `tabula-sapiens-blood` | 85,233 | 744,530 | cell_type (22), broad_cell_class (9), compartment (1) |
 
-Links are for the default network (`k = 15`, undirected).
+Building such a network takes the whole AnnData file, expression matrix
+included: 0.5 to 3 GB for these tissues. So the networks are built once, by
+`scripts/build_cells_networks.py`, and stored in
+[mapequation/netgamut-networks](https://github.com/mapequation/netgamut-networks);
+`load` downloads the stored links, and `nodes()` the annotations. Each entry's
+`source` names the AnnData file it was built from: the Tabula Sapiens tissues
+come from the CELLxGENE Census long-term-support release of 2025-01-30, and
+`pbmc68k-reduced` is the example file that ships with Scanpy, whose
+`bulk_labels` come from correlation with purified reference populations rather
+than from annotators.
 
-The Tabula Sapiens tissues are downloaded from the CELLxGENE Census
-long-term-support release of 2025-01-30, so the files do not change under
-a catalog entry, and each carries three levels of annotation: `cell_type` (a Cell Ontology term), `broad_cell_class` and
-`compartment`. `pbmc68k-reduced` is the small example file that ships with
-Scanpy; its `bulk_labels` come from correlation with purified reference
-populations rather than from annotators.
+The recipe is Scanpy's. Each cell is linked to its `k = 15` nearest cells,
+itself counted, by Euclidean distance in the embedding the authors published
+(scVI for Tabula Sapiens, PCA for the PBMC file), found exactly as with
+Scanpy's `transformer="sklearn"`. Links are weighted with UMAP's fuzzy
+memberships and symmetrised by fuzzy union, which matches Scanpy's
+`connectivities` to float32 precision. `cells.load(name, directed=True)` gives
+the memberships before the union, so a link runs from a cell to the 14 cells it
+chose; flow on that network is not symmetric, which the undirected network
+averages away. For another `k` or embedding, run the script with AnnData and
+SciPy installed:
 
-**The network is a construction, so the recipe is part of the dataset.** Each
-cell is linked to its `k` nearest neighbours by Euclidean distance in the
-embedding the authors published (scVI for Tabula Sapiens, PCA for the PBMC
-file), with `k = 15` counting the cell itself as Scanpy does. Links are
-weighted with UMAP's fuzzy memberships and symmetrised by fuzzy union. That is
-Scanpy's `connectivities` to float32 precision; the neighbour search is exact,
-as with Scanpy's `transformer="sklearn"`, so the network does not change
-between runs or versions. The choices are arguments, and each is built and
-cached once:
-
-```python
-cells.load("tabula-sapiens-lung", k=30)
-cells.load("tabula-sapiens-lung", embedding="X_pca")
-cells.load("tabula-sapiens-lung", directed=True)  # each cell's links to its own neighbours
+```bash
+uv run --with anndata --with scipy python scripts/build_cells_networks.py out --k 30
 ```
-
-`directed=True` keeps the memberships before the union, so a link runs from a
-cell to the cells it chose, `k - 1` of them each. Flow on that network is not
-symmetric, which the undirected network averages away.
-
-The first load downloads the whole `.h5ad`, expression matrix included, and
-needs the `cells` extra (`pip install "netgamut[cells]"`, which adds AnnData
-and SciPy). It writes `edges.csv.gz` and `nodes.csv.gz` into the cache, and
-every later load reads those without AnnData. `keep_h5ad=False` deletes the
-download once the network is written.
 
 Cell types are not ground truth for community structure: an annotation is an
 expert's call at a resolution the annotators chose, so which of the three

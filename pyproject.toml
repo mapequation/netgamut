@@ -37,9 +37,6 @@ networkx = ["networkx>=3.0"]
 # plain CSV and reads without torch.
 pyg = ["torch-geometric>=2.4", "networkx>=3.0"]
 infomap = ["infomap>=2.8"]
-# Only needed to build a single-cell network the first time; a built one is
-# plain CSV and reads without them.
-cells = ["anndata>=0.10", "scipy>=1.10"]
 # Only for `netgamut export-networks`, which writes the web mirror as Parquet.
 export = ["pyarrow>=18"]
 generate = ["networkx>=3.0", "infomap>=2.8", "scipy>=1.10", "numba>=0.59"]
@@ -101,7 +98,7 @@ strict = true
 # netgamut.generate. numpy's stubs use 3.12+ syntax that python_version 3.11
 # rejects, so its stubs are skipped, not followed.
 [[tool.mypy.overrides]]
-module = ["networkx.*", "infomap.*", "scipy.*", "numpy.*", "numba.*", "torch_geometric.*", "pyarrow.*", "anndata.*"]
+module = ["networkx.*", "infomap.*", "scipy.*", "numpy.*", "numba.*", "torch_geometric.*", "pyarrow.*"]
 ignore_missing_imports = true
 follow_imports = "skip"
 follow_imports_for_stubs = true
