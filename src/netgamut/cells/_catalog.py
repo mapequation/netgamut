@@ -1,10 +1,12 @@
 """Loading and querying the curated single-cell catalog.
 
-Unlike the SNAP and Netzschleuder subpackages there is no site behind this
-one: the collection is curated in this repository, so the vendored snapshot
-*is* the catalog and :func:`refresh` has nothing to fetch. The loading
-contract is kept identical anyway, so the top-level API and CLI treat all
-sources alike.
+The data lives with its publishers -- the CELLxGENE Census bucket on AWS for
+Tabula Sapiens, the Scanpy repository for the PBMC file -- and is downloaded
+from there. What is curated here is the *list*: which files, which embedding
+and which annotations, written by hand into ``catalog.json``. Unlike SNAP or
+Netzschleuder there is no index page to scrape that list from, so the
+vendored snapshot is the whole catalog and :func:`refresh` has nothing to
+fetch. It exists so that the top-level API and CLI treat all sources alike.
 """
 
 from __future__ import annotations
@@ -154,8 +156,8 @@ def load_catalog(*, reload: bool = False) -> Catalog:
 def refresh() -> Catalog:
     """Re-read the vendored catalog.
 
-    The collection is curated in the package itself, so unlike the other
-    sources there is no live site to consult; new datasets arrive with new
+    The list of datasets is curated in the package itself, so unlike the
+    other sources there is no index to consult; new datasets arrive with new
     releases. This exists to honour the shared source contract.
     """
     return load_catalog(reload=True)
