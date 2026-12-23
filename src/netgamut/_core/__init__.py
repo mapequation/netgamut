@@ -26,6 +26,7 @@ from .columns import Columns
 from .domains import (
     DOMAINS,
     domains_for_ahorn,
+    domains_for_cells,
     domains_for_netzschleuder_tags,
     domains_for_paths,
     domains_for_snap,
@@ -57,6 +58,7 @@ __all__ = [
     "clear_cache",
     "dataset_dir",
     "domains_for_ahorn",
+    "domains_for_cells",
     "domains_for_netzschleuder_tags",
     "domains_for_paths",
     "domains_for_snap",

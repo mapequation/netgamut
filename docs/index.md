@@ -2,7 +2,7 @@
 
 Browse, download and cache network datasets from Python.
 
-Seven sources are indexed, each in its own subpackage, and mapped onto one
+Eight sources are indexed, each in its own subpackage, and mapped onto one
 domain vocabulary so a comparison can span kinds of system rather than kinds of
 provenance:
 
@@ -14,9 +14,10 @@ provenance:
 | {mod}`netgamut.ogb` | 12 | graph-learning benchmarks, with **named** node categories |
 | {mod}`netgamut.pyg` | 99 | the graph-learning corpus: citation, web, social, heterophilous |
 | {mod}`netgamut.paths` | 3 | curated path data (flight itineraries, navigation trails) for memory networks |
+| {mod}`netgamut.cells` | 6 | annotated single-cell atlases as the kNN networks Scanpy builds, with **cell types** as node metadata |
 | {mod}`netgamut.ahorn` | 83 | higher-order data: hypergraphs, simplicial complexes, revision-pinned |
 
-Metadata for all seven ships inside the package, so every dataset can be
+Metadata for all eight ships inside the package, so every dataset can be
 explored without downloading anything; the [catalog explorer](explorer.md) shows
 them all in your browser. A dataset you do load lands in a shared user-level
 cache, so it is fetched once per machine.

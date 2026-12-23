@@ -1,0 +1,210 @@
+{
+  "schema": 1,
+  "source": "curated",
+  "retrieved": "2026-12-23",
+  "datasets": [
+    {
+      "name": "pbmc68k-reduced",
+      "title": "PBMC 68k, reduced (Scanpy example)",
+      "description": "700 peripheral blood mononuclear cells subsampled from 10x Genomics' 68k PBMC data, with 765 genes, as shipped with Scanpy for its examples. bulk_labels assigns each cell to one of 10 purified reference populations by expression correlation (Zheng et al. 2017), not by expert annotation. Toy-sized: for examples and tests.",
+      "files": [
+        {
+          "name": "10x_pbmc68k_reduced.h5ad",
+          "url": "https://raw.githubusercontent.com/scverse/scanpy/1.11.0/src/scanpy/datasets/10x_pbmc68k_reduced.h5ad",
+          "description": "AnnData file from the Scanpy 1.11.0 repository (2 MB)"
+        }
+      ],
+      "url": "https://scanpy.readthedocs.io/en/stable/generated/scanpy.datasets.pbmc68k_reduced.html",
+      "embedding": "X_pca",
+      "embeddings": [
+        "X_pca"
+      ],
+      "columns": [
+        "bulk_labels",
+        "phase"
+      ],
+      "nodes": 700,
+      "edges": 7950,
+      "citations": [
+        "Zheng, G. X. Y. et al. Massively parallel digital transcriptional profiling of single cells. Nat. Commun. 8, 14049 (2017).",
+        "Wolf, F. A., Angerer, P. & Theis, F. J. SCANPY: large-scale single-cell gene expression data analysis. Genome Biol. 19, 15 (2018)."
+      ],
+      "license": "10x Genomics data under CC BY 4.0; the reduced file ships with Scanpy (BSD-3-Clause)."
+    },
+    {
+      "name": "tabula-sapiens-kidney",
+      "title": "Tabula Sapiens - Kidney",
+      "description": "11,376 cells of the human kidney from 1 donor (10x 3' v3 and Smart-seq2), annotated by tissue experts into 13 Cell Ontology types, 7 broad classes and 3 compartments. The kNN graph is built in the 50-dimensional scVI embedding the consortium published, which integrates donors and assays.",
+      "files": [
+        {
+          "name": "2423ce2c-3149-4cca-a2ff-cf682ea29b5f.h5ad",
+          "url": "https://cellxgene-census-public-us-west-2.s3.us-west-2.amazonaws.com/cell-census/2025-01-30/h5ads/2423ce2c-3149-4cca-a2ff-cf682ea29b5f.h5ad",
+          "description": "AnnData file from the CELLxGENE Census 2025-01-30 long-term release (456 MB)"
+        }
+      ],
+      "url": "https://cellxgene.cziscience.com/collections/e5f58829-1a66-40b5-a624-9046778e74f5",
+      "embedding": "X_scvi",
+      "embeddings": [
+        "X_pca",
+        "X_scvi"
+      ],
+      "columns": [
+        "cell_type",
+        "free_annotation",
+        "broad_cell_class",
+        "compartment",
+        "cell_type_ontology_term_id",
+        "donor_id",
+        "assay",
+        "tissue"
+      ],
+      "nodes": 11376,
+      "edges": 95015,
+      "citations": [
+        "The Tabula Sapiens Consortium. The Tabula Sapiens: A multiple-organ, single-cell transcriptomic atlas of humans. Science 376, eabl4896 (2022).",
+        "CZI Cell Science Program et al. CZ CELLxGENE Discover: a single-cell data platform for scalable exploration, analysis and modeling of aggregated data. Nucleic Acids Research 53, D886-D900 (2025)."
+      ],
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "tabula-sapiens-pancreas",
+      "title": "Tabula Sapiens - Pancreas",
+      "description": "14,140 cells of the human pancreas from 3 donors (10x 3' v3), annotated by tissue experts into 23 Cell Ontology types, 9 broad classes and 4 compartments. The kNN graph is built in the 50-dimensional scVI embedding the consortium published, which integrates donors and assays.",
+      "files": [
+        {
+          "name": "ff45e623-7f5f-46e3-b47d-56be0341f66b.h5ad",
+          "url": "https://cellxgene-census-public-us-west-2.s3.us-west-2.amazonaws.com/cell-census/2025-01-30/h5ads/ff45e623-7f5f-46e3-b47d-56be0341f66b.h5ad",
+          "description": "AnnData file from the CELLxGENE Census 2025-01-30 long-term release (745 MB)"
+        }
+      ],
+      "url": "https://cellxgene.cziscience.com/collections/e5f58829-1a66-40b5-a624-9046778e74f5",
+      "embedding": "X_scvi",
+      "embeddings": [
+        "X_pca",
+        "X_scvi"
+      ],
+      "columns": [
+        "cell_type",
+        "free_annotation",
+        "broad_cell_class",
+        "compartment",
+        "cell_type_ontology_term_id",
+        "donor_id",
+        "assay",
+        "tissue"
+      ],
+      "nodes": 14140,
+      "edges": 119353,
+      "citations": [
+        "The Tabula Sapiens Consortium. The Tabula Sapiens: A multiple-organ, single-cell transcriptomic atlas of humans. Science 376, eabl4896 (2022).",
+        "CZI Cell Science Program et al. CZ CELLxGENE Discover: a single-cell data platform for scalable exploration, analysis and modeling of aggregated data. Nucleic Acids Research 53, D886-D900 (2025)."
+      ],
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "tabula-sapiens-bone-marrow",
+      "title": "Tabula Sapiens - Bone_Marrow",
+      "description": "27,112 cells of the human bone marrow from 7 donors (10x 3' v3, 10x 5' v2 and Smart-seq2), annotated by tissue experts into 25 Cell Ontology types, 11 broad classes and 3 compartments. The kNN graph is built in the 50-dimensional scVI embedding the consortium published, which integrates donors and assays.",
+      "files": [
+        {
+          "name": "4f1555bc-4664-46c3-a606-78d34dd10d92.h5ad",
+          "url": "https://cellxgene-census-public-us-west-2.s3.us-west-2.amazonaws.com/cell-census/2025-01-30/h5ads/4f1555bc-4664-46c3-a606-78d34dd10d92.h5ad",
+          "description": "AnnData file from the CELLxGENE Census 2025-01-30 long-term release (1.0 GB)"
+        }
+      ],
+      "url": "https://cellxgene.cziscience.com/collections/e5f58829-1a66-40b5-a624-9046778e74f5",
+      "embedding": "X_scvi",
+      "embeddings": [
+        "X_pca",
+        "X_scvi"
+      ],
+      "columns": [
+        "cell_type",
+        "free_annotation",
+        "broad_cell_class",
+        "compartment",
+        "cell_type_ontology_term_id",
+        "donor_id",
+        "assay",
+        "tissue"
+      ],
+      "nodes": 27112,
+      "edges": 239032,
+      "citations": [
+        "The Tabula Sapiens Consortium. The Tabula Sapiens: A multiple-organ, single-cell transcriptomic atlas of humans. Science 376, eabl4896 (2022).",
+        "CZI Cell Science Program et al. CZ CELLxGENE Discover: a single-cell data platform for scalable exploration, analysis and modeling of aggregated data. Nucleic Acids Research 53, D886-D900 (2025)."
+      ],
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "tabula-sapiens-lung",
+      "title": "Tabula Sapiens - Lung",
+      "description": "65,847 cells of the human lung from 4 donors (10x 3' v3 and Smart-seq2), annotated by tissue experts into 34 Cell Ontology types, 17 broad classes and 4 compartments. The kNN graph is built in the 50-dimensional scVI embedding the consortium published, which integrates donors and assays.",
+      "files": [
+        {
+          "name": "0d2ee4ac-05ee-40b2-afb6-ebb584caa867.h5ad",
+          "url": "https://cellxgene-census-public-us-west-2.s3.us-west-2.amazonaws.com/cell-census/2025-01-30/h5ads/0d2ee4ac-05ee-40b2-afb6-ebb584caa867.h5ad",
+          "description": "AnnData file from the CELLxGENE Census 2025-01-30 long-term release (3.2 GB)"
+        }
+      ],
+      "url": "https://cellxgene.cziscience.com/collections/e5f58829-1a66-40b5-a624-9046778e74f5",
+      "embedding": "X_scvi",
+      "embeddings": [
+        "X_pca",
+        "X_scvi"
+      ],
+      "columns": [
+        "cell_type",
+        "free_annotation",
+        "broad_cell_class",
+        "compartment",
+        "cell_type_ontology_term_id",
+        "donor_id",
+        "assay",
+        "tissue"
+      ],
+      "nodes": 65847,
+      "edges": 586215,
+      "citations": [
+        "The Tabula Sapiens Consortium. The Tabula Sapiens: A multiple-organ, single-cell transcriptomic atlas of humans. Science 376, eabl4896 (2022).",
+        "CZI Cell Science Program et al. CZ CELLxGENE Discover: a single-cell data platform for scalable exploration, analysis and modeling of aggregated data. Nucleic Acids Research 53, D886-D900 (2025)."
+      ],
+      "license": "CC BY 4.0"
+    },
+    {
+      "name": "tabula-sapiens-blood",
+      "title": "Tabula Sapiens - Blood",
+      "description": "85,233 cells of the human blood from 9 donors (10x 3' v3, 10x 5' v2 and Smart-seq2), annotated by tissue experts into 22 Cell Ontology types, 9 broad classes and 1 compartment. The kNN graph is built in the 50-dimensional scVI embedding the consortium published, which integrates donors and assays.",
+      "files": [
+        {
+          "name": "983d5ec9-40e8-4512-9e65-a572a9c486cb.h5ad",
+          "url": "https://cellxgene-census-public-us-west-2.s3.us-west-2.amazonaws.com/cell-census/2025-01-30/h5ads/983d5ec9-40e8-4512-9e65-a572a9c486cb.h5ad",
+          "description": "AnnData file from the CELLxGENE Census 2025-01-30 long-term release (2.6 GB)"
+        }
+      ],
+      "url": "https://cellxgene.cziscience.com/collections/e5f58829-1a66-40b5-a624-9046778e74f5",
+      "embedding": "X_scvi",
+      "embeddings": [
+        "X_pca",
+        "X_scvi"
+      ],
+      "columns": [
+        "cell_type",
+        "free_annotation",
+        "broad_cell_class",
+        "compartment",
+        "cell_type_ontology_term_id",
+        "donor_id",
+        "assay",
+        "tissue"
+      ],
+      "nodes": 85233,
+      "edges": 744530,
+      "citations": [
+        "The Tabula Sapiens Consortium. The Tabula Sapiens: A multiple-organ, single-cell transcriptomic atlas of humans. Science 376, eabl4896 (2022).",
+        "CZI Cell Science Program et al. CZ CELLxGENE Discover: a single-cell data platform for scalable exploration, analysis and modeling of aggregated data. Nucleic Acids Research 53, D886-D900 (2025)."
+      ],
+      "license": "CC BY 4.0"
+    }
+  ]
+}

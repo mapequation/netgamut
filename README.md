@@ -2,7 +2,7 @@
 
 Browse, download and cache network datasets from Python.
 
-Seven sources are indexed, each in its own subpackage:
+Eight sources are indexed, each in its own subpackage:
 
 | Source | Datasets | Strength |
 |---|---|---|
@@ -12,9 +12,10 @@ Seven sources are indexed, each in its own subpackage:
 | [`netgamut.ogb`](https://ogb.stanford.edu) | 12 | graph-learning benchmarks, with **named** node categories |
 | [`netgamut.pyg`](https://pytorch-geometric.readthedocs.io) | 99 | the graph-learning corpus: citation, web, social, heterophilous |
 | `netgamut.paths` | 3 | curated path data (flight itineraries, navigation trails) for memory networks |
+| `netgamut.cells` | 6 | annotated single-cell atlases as the kNN networks Scanpy builds, with **cell types** as node metadata |
 | [`netgamut.ahorn`](https://ahorn.rwth-aachen.de) | 83 | higher-order data: hypergraphs, simplicial complexes, revision-pinned |
 
-Metadata for all seven **ships inside the package**, so you can explore every
+Metadata for all eight **ships inside the package**, so you can explore every
 dataset — domains, sizes, statistics, citations — without downloading anything.
 When you do ask for data it lands in a shared user-level cache, so a dataset is
 fetched once per machine no matter how many projects, notebooks or virtualenvs
@@ -34,7 +35,7 @@ has the call-by-call migration.
 
 The sites label things differently — SNAP groups by provenance ("Autonomous
 systems graphs"), Netzschleuder tags by domain, AHORN by a vocabulary of its
-own, KONECT by kind of relationship, OGB and PyG by nothing at all — so all seven
+own, KONECT by kind of relationship, OGB and PyG by nothing at all — so all eight
 are mapped onto one vocabulary.
 That makes it possible to compare methods across *kinds of system* rather than
 kinds of provenance:
@@ -973,6 +974,77 @@ here, the article *hyperlink graph* in SNAP — so the top-level
 `source="snap"` rather than guessing.
 
 
+## Single-cell kNN networks
+
+Single-cell analysis clusters cells on a network: each cell is linked to
+its nearest neighbours in an embedding of its gene expression, and the modules
+are read as cell types. The `cells` source curates annotated single-cell atlases
+and builds that network the way Scanpy's `sc.pp.neighbors` does, so it is the
+graph a single-cell analysis would cluster, with the experts' annotations as
+node metadata to score a partition against.
+
+```python
+from netgamut import cells
+
+cells.describe("tabula-sapiens-kidney")
+net = cells.load("tabula-sapiens-kidney")  # first load: 456 MB .h5ad, then plain CSV
+nodes = net.nodes()
+nodes.columns
+# ('obs_name', 'cell_type', 'free_annotation', 'broad_cell_class', 'compartment',
+#  'cell_type_ontology_term_id', 'donor_id', 'assay', 'tissue')
+nodes.partition("cell_type")               # {0: 6, ...}, for AMI/NMI
+im = net.to_infomap(silent=True)           # weighted, undirected
+```
+
+| Name | Cells | Links | Annotation levels (categories) | Download |
+|---|---:|---:|---|---:|
+| `pbmc68k-reduced` | 700 | 7,950 | bulk_labels (10), phase (3) | 2 MB |
+| `tabula-sapiens-kidney` | 11,376 | 95,015 | cell_type (13), broad_cell_class (7), compartment (3) | 456 MB |
+| `tabula-sapiens-pancreas` | 14,140 | 119,353 | cell_type (23), broad_cell_class (9), compartment (4) | 745 MB |
+| `tabula-sapiens-bone-marrow` | 27,112 | 239,032 | cell_type (25), broad_cell_class (11), compartment (3) | 1.0 GB |
+| `tabula-sapiens-lung` | 65,847 | 586,215 | cell_type (34), broad_cell_class (17), compartment (4) | 3.2 GB |
+| `tabula-sapiens-blood` | 85,233 | 744,530 | cell_type (22), broad_cell_class (9), compartment (1) | 2.6 GB |
+
+Links are for the default network (`k = 15`, undirected).
+
+The Tabula Sapiens tissues are downloaded from the CELLxGENE Census
+long-term-support release of 2025-01-30, so the files do not change under
+a catalog entry, and each carries three levels of annotation: `cell_type` (a Cell Ontology term), `broad_cell_class` and
+`compartment`. `pbmc68k-reduced` is the small example file that ships with
+Scanpy; its `bulk_labels` come from correlation with purified reference
+populations rather than from annotators.
+
+**The network is a construction, so the recipe is part of the dataset.** Each
+cell is linked to its `k` nearest neighbours by Euclidean distance in the
+embedding the authors published (scVI for Tabula Sapiens, PCA for the PBMC
+file), with `k = 15` counting the cell itself as Scanpy does. Links are
+weighted with UMAP's fuzzy memberships and symmetrised by fuzzy union. That is
+Scanpy's `connectivities` to float32 precision; the neighbour search is exact,
+as with Scanpy's `transformer="sklearn"`, so the network does not change
+between runs or versions. The choices are arguments, and each is built and
+cached once:
+
+```python
+cells.load("tabula-sapiens-lung", k=30)
+cells.load("tabula-sapiens-lung", embedding="X_pca")
+cells.load("tabula-sapiens-lung", directed=True)  # each cell's links to its own neighbours
+```
+
+`directed=True` keeps the memberships before the union, so a link runs from a
+cell to the cells it chose, `k - 1` of them each. Flow on that network is not
+symmetric, which the undirected network averages away.
+
+The first load downloads the whole `.h5ad`, expression matrix included, and
+needs the `cells` extra (`pip install "netgamut[cells]"`, which adds AnnData
+and SciPy). It writes `edges.csv.gz` and `nodes.csv.gz` into the cache, and
+every later load reads those without AnnData. `keep_h5ad=False` deletes the
+download once the network is written.
+
+Cell types are not ground truth for community structure: an annotation is an
+expert's call at a resolution the annotators chose, so which of the three
+levels a partition agrees with says as much about the levels as about the
+method.
+
 ## Higher-order data: hypergraphs and complexes
 
 An edge list says two things met. A hypergraph says *how many* met at once, and
@@ -1217,6 +1289,17 @@ and the repository itself, in `ahorn.CITATION`:
 
 Licences on AHORN records are the upstream source's, and grant nothing beyond
 what that source already allowed.
+
+The single-cell datasets belong to their authors: `Dataset.citations` carries
+the atlas paper and, for Tabula Sapiens, CELLxGENE, which distributes it under
+CC BY 4.0. The networks follow Scanpy's and UMAP's construction; cite those
+too when the construction matters:
+
+> F. Alexander Wolf, Philipp Angerer and Fabian J. Theis. *SCANPY: large-scale
+> single-cell gene expression data analysis.* Genome Biology 19, 15 (2018).
+
+> Leland McInnes, John Healy and James Melville. *UMAP: Uniform Manifold
+> Approximation and Projection for Dimension Reduction.* arXiv:1802.03426 (2018).
 
 `generate.lfr` runs Andrea Lancichinetti and Santo Fortunato's own programs,
 downloaded on demand from
