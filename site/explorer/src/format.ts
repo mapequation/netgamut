@@ -6,6 +6,7 @@ const LABELS: Record<string, string> = {
   ogb: "OGB",
   pyg: "PyG",
   paths: "paths",
+  cells: "cells",
   ahorn: "AHORN",
 };
 

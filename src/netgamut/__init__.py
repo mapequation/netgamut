@@ -19,6 +19,9 @@ Each repository lives in its own subpackage:
 * :mod:`netgamut.paths` -- curated path data (flight itineraries, navigation
   trails) plus the conversion into second-order state networks for Infomap's
   memory model, which no edge list can express.
+* :mod:`netgamut.cells` -- curated single-cell atlases (Tabula Sapiens),
+  built into the kNN graphs single-cell analysis clusters, with each cell's
+  expert annotation as node metadata.
 * :mod:`netgamut.ahorn` -- the Aachen Higher-Order Repository of Networks, 83
   hypergraphs and simplicial complexes. Its unit is a *set* of nodes rather than
   a pair, so it returns a
@@ -57,7 +60,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from . import ahorn, generate, konect, netzschleuder, ogb, paths, pyg, snap
+from . import ahorn, cells, generate, konect, netzschleuder, ogb, paths, pyg, snap
 from ._core.cache import (
     CACHE_ENV_VAR,
     CachedDataset,
@@ -91,6 +94,7 @@ __all__ = [
     "ahorn",
     "cache_dir",
     "cache_info",
+    "cells",
     "clear_cache",
     "domains",
     "generate",
@@ -116,6 +120,7 @@ _SOURCES: dict[str, Any] = {
     "ogb": ogb,
     "pyg": pyg,
     "paths": paths,
+    "cells": cells,
     "ahorn": ahorn,
 }
 
@@ -224,7 +229,8 @@ class Match:
         """Whether links carry weights; ``None`` where the source cannot say.
 
         From Netzschleuder's tags, KONECT's edge type, SNAP's graph type and
-        AHORN's catalog. OGB, PyG and the path data cannot say.
+        AHORN's catalog; the single-cell networks are always weighted. OGB, PyG
+        and the path data cannot say.
         """
         return self._flag("weighted")
 

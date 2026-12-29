@@ -34,6 +34,17 @@ and the repository itself, in `ahorn.CITATION`:
 Licences on AHORN records are the upstream source's, and grant nothing beyond
 what that source already allowed.
 
+The single-cell datasets belong to their authors: `Dataset.citations` carries
+the atlas paper and, for Tabula Sapiens, CELLxGENE, which distributes it under
+CC BY 4.0. The networks follow Scanpy's and UMAP's construction; cite those
+too when the construction matters:
+
+> F. Alexander Wolf, Philipp Angerer and Fabian J. Theis. *SCANPY: large-scale
+> single-cell gene expression data analysis.* Genome Biology 19, 15 (2018).
+
+> Leland McInnes, John Healy and James Melville. *UMAP: Uniform Manifold
+> Approximation and Projection for Dimension Reduction.* arXiv:1802.03426 (2018).
+
 `generate.lfr` runs Andrea Lancichinetti and Santo Fortunato's own programs,
 downloaded on demand from
 [their MIT-licensed repository](https://github.com/andrealancichinetti/LFRbenchmarks).

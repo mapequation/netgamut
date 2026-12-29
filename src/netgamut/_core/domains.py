@@ -15,6 +15,7 @@ from __future__ import annotations
 __all__ = [
     "DOMAINS",
     "domains_for_ahorn",
+    "domains_for_cells",
     "domains_for_konect",
     "domains_for_netzschleuder_tags",
     "domains_for_paths",
@@ -130,6 +131,15 @@ _PATHS_DATASET_DOMAINS: dict[str, tuple[str, ...]] = {
 def domains_for_paths(name: str) -> tuple[str, ...]:
     """Normalised domains for a dataset in the curated paths source."""
     return _PATHS_DATASET_DOMAINS.get(name.casefold(), ())
+
+
+def domains_for_cells(name: str) -> tuple[str, ...]:
+    """Normalised domains for a dataset in the curated single-cell source.
+
+    Every entry is a kNN graph of cells from one organism, so all are biological;
+    the name is taken so every source maps its datasets through one signature.
+    """
+    return ("Biological",)
 
 
 def domains_for_netzschleuder_tags(tags: tuple[str, ...]) -> tuple[str, ...]:
